@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terület mértékegységek</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#20283a;font-family:system-ui,-apple-system,Segoe UI,Arial}
+header{background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;padding:20px 16px}.wrap{max-width:850px;margin:auto}
+h1{margin:0;font-size:clamp(1.5rem,5vw,2.2rem)}header p{margin:7px 0 0;opacity:.94}
+main{padding:14px}.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 16px #0001}
+.sticky{position:sticky;top:0;z-index:5;padding-top:1px;background:#f4f6fb}
+.ladder{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px}
+.unitbox{border:2px solid #d8e0ee;border-radius:12px;text-align:center;padding:10px 1px;font-weight:900;background:#fafcff;transition:.2s}
+.unitbox.from{background:#fff2c7;border-color:#e7a91d}.unitbox.to{background:#dff7e9;border-color:#19935a}.unitbox.path{background:#eee8ff;border-color:#7657d8}
+.arrows{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:.84rem;font-weight:850}
+.help{background:#f0ebff;border-radius:12px;padding:11px;margin-top:10px;text-align:center;font-weight:850}
+.why{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;font-weight:800;font-size:.9rem}
+.sq1{width:35px;height:35px;border:3px solid #6d4bd1;background:linear-gradient(90deg,transparent 47%,#6d4bd1 48%,#6d4bd1 52%,transparent 53%),linear-gradient(transparent 47%,#6d4bd1 48%,#6d4bd1 52%,transparent 53%)}
+.badge{display:inline-block;background:#eee8ff;color:#6040bd;border-radius:999px;padding:6px 10px;font-weight:850}
+.problem{font-size:clamp(1.7rem,7vw,2.7rem);font-weight:900;text-align:center;margin:20px 0}
+.step{border-left:5px solid #6d4bd1;background:#faf9ff;border-radius:0 14px 14px 0;padding:15px;margin:13px 0}.done{border-left-color:#16945b}
+button{border:0;border-radius:12px;padding:12px 15px;font-size:1rem;font-weight:850;cursor:pointer;margin:5px 5px 5px 0}.primary{background:#6545c7;color:#fff}.secondary{background:#e8ecf5;color:#273044}
+input,select{font:inherit;font-size:1.15rem;padding:11px;border:2px solid #aeb9cf;border-radius:11px;max-width:220px;background:#fff}
+.msg{margin-top:10px;padding:11px;border-radius:10px;font-weight:750}.good{background:#e6f8ee;color:#10683e}.bad{background:#ffeaea;color:#a52d2d}.hint{background:#fff5d9;color:#735400}
+.progress{height:9px;background:#dfe5ef;border-radius:20px;overflow:hidden}.progress div{height:100%;background:#6d4bd1}
+.score{font-size:1.15rem;font-weight:900}
+@media(max-width:600px){.card{padding:14px}.unitbox{font-size:.72rem;padding:9px 0}.arrows{font-size:.68rem}.sticky .card{margin-top:6px}.ladder{gap:3px}.why{font-size:.78rem}}
+</style></head>
+<body>
+<header><div class="wrap"><h1>⬜ Terület-mértékegységek</h1><p>Négyzetes mértékegységeknél minden lépés 100-szoros változás.</p></div></header>
+<main class="wrap">
+<div class="sticky"><div class="card">
+<b>FIX SEGÍTSÉG</b>
+<div class="ladder" id="ladder"></div>
+<div class="arrows"><span>← minden lépés: ÷100</span><span>minden lépés: ×100 →</span></div>
+<div class="help">1 lépés = 2 helyiérték • jobbra ×100 • balra ÷100</div>
+<div class="why"><div class="sq1"></div><span>Miért? 10 × 10 = 100<br>Ezért 1 m² = 100 dm²</span></div>
+</div></div>
+
+<div class="card"><span class="badge" id="level"></span><div class="problem" id="problem"></div><div class="progress"><div id="bar"></div></div></div>
+<div class="card" id="work"></div>
+<div class="card"><span class="score">Pont: <span id="score">0</span></span> <button class="secondary" onclick="newTask()">🎲 Másik feladat</button></div>
+</main>
+<script>
+const units=["km²","hm²","dam²","m²","dm²","cm²","mm²"];
+let task,stage=0,points=0,mistakes=0,level=1;
+function nice(n){return (Math.round(n*1e10)/1e10).toString().replace(".",",")}
+function parseNum(s){return Number(String(s).trim().replace(",","."))}
+function ri(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function pick(a){return a[ri(0,a.length-1)]}
+function makeTask(){
+ level=Math.min(3,1+Math.floor(points/4));
+ let maxStep=level===1?1:level===2?2:3,from=ri(0,6),choices=[];
+ for(let i=0;i<7;i++)if(i!==from&&Math.abs(i-from)<=maxStep)choices.push(i);
+ let to=pick(choices),dist=Math.abs(to-from),base;
+ if(level===1)base=ri(1,50);else if(level===2)base=pick([ri(1,99),ri(1,99)/10]);else base=pick([ri(1,999)/10,ri(1,999)/100,ri(1,999)]);
+ return {from,to,dist,dir:to>from?"jobbra":"balra",op:to>from?"szorzás":"osztás",factor:Math.pow(100,dist),base,result:base*Math.pow(100,to-from)};
+}
+function newTask(){task=makeTask();stage=0;mistakes=0;drawLadder(false);render()}
+function drawLadder(show){document.getElementById("ladder").innerHTML=units.map((u,i)=>{let c="unitbox";if(show){if(i===task.from)c+=" from";else if(i===task.to)c+=" to";else if(i>Math.min(task.from,task.to)&&i<Math.max(task.from,task.to))c+=" path"}return `<div class="${c}">${u}</div>`}).join("")}
+function done(t,b){return `<div class="step done"><b>✓ ${t}</b><div style="margin-top:7px;font-size:1.15rem;font-weight:800">${b}</div></div>`}
+function active(t,b){return `<div class="step"><h3>${t}</h3>${b}<div id="msg"></div></div>`}
+function render(){
+ document.getElementById("level").textContent=`${level}. szint`;document.getElementById("problem").textContent=`${nice(task.base)} ${units[task.from]} = ? ${units[task.to]}`;document.getElementById("bar").style.width=(stage/5*100)+"%";
+ let h="";
+ if(stage>0)h+=done("1. Kiinduló és cél mértékegység",`${units[task.from]} → ${units[task.to]}`);else h+=active("1. Jelöld ki a létrán a kiinduló és a cél mértékegységet!",`<button class="primary" onclick="checkUnits()">Megtaláltam</button>`);
+ if(stage>1)h+=done("2. Haladás iránya",task.dir);else if(stage===1)h+=active("2. Melyik irányba haladsz?",`<button class="secondary" onclick="checkDir('balra')">← Balra</button><button class="secondary" onclick="checkDir('jobbra')">Jobbra →</button>`);
+ if(stage>2)h+=done("3. Lépések száma",`${task.dist} lépés = ${task.dist*2} helyiérték`);else if(stage===2)h+=active("3. Hány lépés? Hány helyiérték?",`<p>Lépés: <input id="steps" inputmode="numeric"></p><p>Helyiérték: <input id="places" inputmode="numeric"></p><button class="primary" onclick="checkSteps()">Ellenőrzés</button>`);
+ if(stage>3)h+=done("4. Művelet",`${task.op} ${task.factor}-zel`);else if(stage===3)h+=active("4. Milyen művelet kell?",`<select id="op"><option value="">Válassz!</option><option value="szorzás">× szorzás</option><option value="osztás">÷ osztás</option></select><p>Hánnyal? <input id="factor" inputmode="numeric" placeholder="100, 10000..."></p><button class="primary" onclick="checkOp()">Ellenőrzés</button>`);
+ if(stage>4)h+=done("5. Számolás",`${nice(task.base)} ${task.op==="szorzás"?"×":"÷"} ${task.factor} = ${nice(task.result)}`);else if(stage===4)h+=active("5. Számold ki!",`<p>${nice(task.base)} ${task.op==="szorzás"?"×":"÷"} ${task.factor} = <input id="result" inputmode="decimal"> ${units[task.to]}</p><button class="primary" onclick="checkResult()">Ellenőrzés</button><button class="secondary" onclick="decimalHint()">Tizedesvessző-segítség</button>`);
+ if(stage===5)h+=`<div class="msg good"><h2>🎉 Helyes!</h2><b>${nice(task.base)} ${units[task.from]} = ${nice(task.result)} ${units[task.to]}</b></div><button class="primary" onclick="newTask()">Következő feladat →</button>`;
+ document.getElementById("work").innerHTML=h;
+}
+function feedback(t,c="bad"){document.getElementById("msg").innerHTML=`<div class="msg ${c}">${t}</div>`}
+function advance(){points++;document.getElementById("score").textContent=points;mistakes=0;stage++;render()}
+function wrong(a,b){mistakes++;feedback(mistakes===1?a:`💡 ${b}`)}
+function checkUnits(){drawLadder(true);advance()}
+function checkDir(v){v===task.dir?advance():wrong("Nézd meg, merre van a cél a kiinduló egységtől!",`A helyes irány: ${task.dir}.`)}
+function checkSteps(){let s=Number(document.getElementById("steps").value),p=Number(document.getElementById("places").value);s===task.dist&&p===task.dist*2?advance():wrong("Négyzetes egységnél 1 lépés = 2 helyiérték.",`${task.dist} lépés = ${task.dist*2} helyiérték.`)}
+function checkOp(){let o=document.getElementById("op").value,f=Number(document.getElementById("factor").value);o===task.op&&f===task.factor?advance():wrong("Minden lépés ×100 vagy ÷100. Több lépésnél a százak összeszorzódnak.",`A helyes művelet: ${task.op} ${task.factor}-zel.`)}
+function checkResult(){let v=parseNum(document.getElementById("result").value);Math.abs(v-task.result)<1e-9?advance():wrong("Ellenőrizd: minden lépés két helyiérték!",`A számolás eredménye: ${nice(task.result)}.`)}
+function decimalHint(){feedback(`🔎 ${task.dist} lépés = ${task.dist*2} helyiérték. A tizedesvesszőt ${task.dir==="jobbra"?"jobbra":"balra"} mozgasd ${task.dist*2} hellyel.`,`hint`)}
+newTask();
+</script></body></html>
